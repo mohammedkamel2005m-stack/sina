@@ -1,0 +1,1743 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام جدول المحاضرات الأسبوعي</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --monday-color: #4e73df;
+            --tuesday-color: #1cc88a;
+            --wednesday-color: #36b9cc;
+            --thursday-color: #f6c23e;
+            --friday-color: #e74a3b;
+            --header-color: #2E59A7;
+            --border-color: #e3e6f0;
+            --hover-color: #eaecf4;
+            --card-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15);
+            --success-color: #28a745;
+            --error-color: #dc3545;
+            --bg-color: #f8f9fc;
+            --text-color: #5a5c69;
+            --card-bg: white;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #1a1c23;
+            --text-color: #d0d3dc;
+            --card-bg: #2a2e3d;
+            --border-color: #3a3f51;
+            --hover-color: #3a3f51;
+            --header-color: #3a3f51;
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: 'Segoe UI', 'Cairo', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s, color 0.3s;
+        }
+        
+        .container {
+            width: 95%;
+            max-width: 1200px;
+            margin: 20px auto;
+            background: var(--card-bg);
+            border-radius: 15px;
+            box-shadow: var(--card-shadow);
+            overflow: hidden;
+            display: none;
+            transition: background 0.3s;
+        }
+        
+        /* نموذج تسجيل الدخول */
+        .auth-container {
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: var(--card-shadow);
+            width: 90%;
+            max-width: 450px;
+            text-align: center;
+            transition: background 0.3s;
+        }
+        
+        .auth-container h2 {
+            color: var(--header-color);
+            margin-bottom: 20px;
+        }
+        
+        .auth-form {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            text-align: right;
+            gap: 5px;
+        }
+        
+        .form-group label {
+            font-weight: bold;
+        }
+        
+        .form-group input, .form-group select {
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            font-size: 16px;
+            background: var(--card-bg);
+            color: var(--text-color);
+        }
+        
+        .auth-btn {
+            background: var(--header-color);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .auth-btn:hover {
+            opacity: 0.9;
+        }
+        
+        .error-message {
+            color: var(--error-color);
+            margin-top: 10px;
+            display: none;
+        }
+        
+        .auth-link {
+            margin-top: 15px;
+            cursor: pointer;
+            color: var(--header-color);
+            text-decoration: underline;
+        }
+        
+        /* رأس الجدول */
+        header {
+            background: var(--header-color);
+            color: white;
+            padding: 25px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        header::before {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: linear-gradient(45deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 100%);
+            transform: rotate(-15deg);
+        }
+        
+        h1 {
+            margin: 0;
+            font-size: 28px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+        
+        h1 i {
+            font-size: 32px;
+        }
+        
+        .user-info {
+            position: absolute;
+            left: 20px;
+            top: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .user-info button {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 20px;
+            cursor: pointer;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .controls button {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .controls button:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+        
+        /* تنقل الأيام */
+        .days-navigation {
+            display: flex;
+            justify-content: center;
+            padding: 15px;
+            background: var(--bg-color);
+            border-bottom: 1px solid var(--border-color);
+            gap: 10px;
+            flex-wrap: wrap;
+            transition: background 0.3s;
+        }
+        
+        .day-btn {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 10px 20px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+        
+        .day-btn.active {
+            background: var(--header-color);
+            color: white;
+        }
+        
+        .day-btn:hover:not(.active) {
+            background: var(--hover-color);
+        }
+        
+        /* الجدول */
+        .schedule-container {
+            padding: 20px;
+            overflow-x: auto;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+        
+        th {
+            background-color: var(--header-color);
+            color: white;
+            padding: 18px 15px;
+            text-align: center;
+            font-weight: 600;
+            position: relative;
+        }
+        
+        th::after {
+            content: "";
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+        }
+        
+        th.monday::after {
+            background: var(--monday-color);
+        }
+        
+        th.tuesday::after {
+            background: var(--tuesday-color);
+        }
+        
+        th.wednesday::after {
+            background: var(--wednesday-color);
+        }
+        
+        th.thursday::after {
+            background: var(--thursday-color);
+        }
+        
+        th.friday::after {
+            background: var(--friday-color);
+        }
+        
+        td {
+            padding: 16px 15px;
+            border-bottom: 1px solid var(--border-color);
+            text-align: center;
+            transition: all 0.2s;
+        }
+        
+        tr:hover td {
+            background-color: var(--hover-color);
+        }
+        
+        .time-cell {
+            background-color: #5a5c69;
+            color: white;
+            font-weight: bold;
+            width: 120px;
+            position: relative;
+        }
+        
+        .time-cell::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 3px;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.5);
+        }
+        
+        .event {
+            border-radius: 8px;
+            padding: 12px 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 90px;
+            box-shadow: 0 0.15rem 0.5rem rgba(0, 0, 0, 0.1);
+            transition: all 0.3s;
+            cursor: pointer;
+            position: relative;
+        }
+        
+        .event:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+        }
+        
+        .event.active {
+            outline: 3px solid gold;
+            outline-offset: 2px;
+        }
+        
+        .event.current {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 215, 0, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0); }
+        }
+        
+        .event-type {
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .event-name {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+        
+        .event-room {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 4px 8px;
+            border-radius: 15px;
+            font-size: 12px;
+            display: inline-block;
+        }
+        
+        .monday-event {
+            background: linear-gradient(135deg, var(--monday-color) 0%, #2a4bbc 100%);
+            color: white;
+        }
+        
+        .tuesday-event {
+            background: linear-gradient(135deg, var(--tuesday-color) 0%, #17a673 100%);
+            color: white;
+        }
+        
+        .wednesday-event {
+            background: linear-gradient(135deg, var(--wednesday-color) 0%, #2c9faf 100%);
+            color: white;
+        }
+        
+        .thursday-event {
+            background: linear-gradient(135deg, var(--thursday-color) 0%, #dda20a 100%);
+            color: white;
+        }
+        
+        .friday-event {
+            background: linear-gradient(135deg, var(--friday-color) 0%, #c0352a 100%);
+            color: white;
+        }
+        
+        .empty-cell {
+            background-color: var(--bg-color);
+        }
+        
+        .empty-cell:hover {
+            background-color: var(--hover-color);
+            cursor: pointer;
+        }
+        
+        /* قسم اليوم الحالي */
+        .current-day {
+            padding: 20px;
+            background: var(--bg-color);
+            border-top: 1px solid var(--border-color);
+            display: none;
+            transition: background 0.3s;
+        }
+        
+        .current-day.active {
+            display: block;
+        }
+        
+        .current-day-title {
+            font-size: 22px;
+            color: var(--header-color);
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .current-day-courses {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 15px;
+        }
+        
+        .course-card {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 0.15rem 0.5rem rgba(0, 0, 0, 0.1);
+            transition: background 0.3s;
+        }
+        
+        .course-card h3 {
+            color: var(--header-color);
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .course-schedule {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px dashed var(--border-color);
+        }
+        
+        .course-schedule:last-child {
+            border-bottom: none;
+        }
+        
+        /* نافذة تفاصيل المادة */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal-content {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+            position: relative;
+            transition: background 0.3s;
+        }
+        
+        .close-modal {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            font-size: 24px;
+            cursor: pointer;
+            color: var(--text-color);
+        }
+        
+        .modal-header {
+            text-align: center;
+            margin-bottom: 20px;
+            color: var(--header-color);
+        }
+        
+        .course-details {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .detail-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            background: var(--bg-color);
+            border-radius: 5px;
+            transition: background 0.3s;
+        }
+        
+        .detail-label {
+            font-weight: bold;
+            color: var(--text-color);
+        }
+        
+        /* نموذج إضافة/تعديل المادة */
+        .course-form {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .form-actions {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 15px;
+        }
+        
+        .btn {
+            padding: 10px 15px;
+            border-radius: 5px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        .btn-primary {
+            background: var(--header-color);
+            color: white;
+        }
+        
+        .btn-danger {
+            background: var(--error-color);
+            color: white;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        /* الإشعارات */
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 5px;
+            color: white;
+            font-weight: bold;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15);
+            animation: slideIn 0.5s, fadeOut 0.5s 2.5s forwards;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; visibility: hidden; }
+        }
+        
+        .notification.success {
+            background: var(--success-color);
+        }
+        
+        .notification.error {
+            background: var(--error-color);
+        }
+        
+        .notification.warning {
+            background: #ffc107;
+            color: #212529;
+        }
+        
+        .notification.info {
+            background: var(--header-color);
+        }
+        
+        .notification.prayer {
+            background: linear-gradient(135deg, #8e44ad 0%, #9b59b6 100%);
+        }
+        
+        /* التذييل */
+        .footer {
+            padding: 20px;
+            text-align: center;
+            background: var(--bg-color);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            transition: background 0.3s;
+        }
+        
+        .legend {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 14px;
+        }
+        
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            border-radius: 3px;
+        }
+        
+        .legend-monday {
+            background: var(--monday-color);
+        }
+        
+        .legend-tuesday {
+            background: var(--tuesday-color);
+        }
+        
+        .legend-wednesday {
+            background: var(--wednesday-color);
+        }
+        
+        .legend-thursday {
+            background: var(--thursday-color);
+        }
+        
+        .legend-friday {
+            background: var(--friday-color);
+        }
+        
+        /* تحسينات للشاشات الصغيرة */
+        @media (max-width: 992px) {
+            table {
+                min-width: 500px;
+            }
+            
+            th, td {
+                padding: 12px 10px;
+            }
+            
+            .event {
+                min-height: 80px;
+                padding: 10px 5px;
+            }
+            
+            .event-name {
+                font-size: 14px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            header {
+                padding: 15px;
+            }
+            
+            h1 {
+                font-size: 22px;
+                flex-direction: column;
+                gap: 8px;
+            }
+            
+            .user-info {
+                position: static;
+                justify-content: center;
+                margin-top: 10px;
+            }
+            
+            .controls {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .footer {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .legend {
+                justify-content: center;
+            }
+            
+            .current-day-courses {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        @media (max-width: 576px) {
+            .auth-container {
+                padding: 20px;
+            }
+            
+            .days-navigation {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .day-btn {
+                width: 80%;
+            }
+            
+            .modal-content {
+                padding: 20px 15px;
+            }
+            
+            .detail-item {
+                flex-direction: column;
+                gap: 5px;
+            }
+        }
+        
+        /* تخصيص شريط التمرير */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: var(--bg-color);
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: var(--header-color);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #254e9e;
+        }
+        
+        /* زر تبديل الوضع */
+        .theme-toggle {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: var(--header-color);
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 0.15rem 1.75rem 0 rgba(58, 59, 69, 0.15);
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+    <!-- نموذج تسجيل الدخول -->
+    <div class="auth-container" id="loginContainer">
+        <h2><i class="fas fa-user-lock"></i> تسجيل الدخول إلى النظام</h2>
+        <div class="auth-form">
+            <div class="form-group">
+                <label for="username">اسم المستخدم أو البريد الإلكتروني:</label>
+                <input type="text" id="username" placeholder="أدخل اسم المستخدم أو البريد الإلكتروني">
+            </div>
+            <div class="form-group">
+                <label for="password">كلمة المرور:</label>
+                <input type="password" id="password" placeholder="أدخل كلمة المرور">
+            </div>
+            <button class="auth-btn" id="loginBtn">تسجيل الدخول</button>
+        </div>
+        <div class="error-message" id="loginError">اسم المستخدم أو كلمة المرور غير صحيحة!</div>
+        <div class="auth-link" id="showRegister">ليس لديك حساب؟ سجل الآن</div>
+        
+        <div style="margin-top: 20px; padding: 15px; background: var(--bg-color); border-radius: 8px; text-align: right;">
+            <h3>المستخدمون التجريبيون:</h3>
+            <ul style="list-style-type: none; padding-right: 10px;">
+                <li><i class="fas fa-user"></i> أحمد الغرباوى - كلمة المرور: 123456</li>
+                <li><i class="fas fa-user"></i> محمد أيمن - كلمة المرور: 123456</li>
+            </ul>
+        </div>
+    </div>
+    
+    <!-- نموذج إنشاء حساب جديد -->
+    <div class="auth-container" id="registerContainer" style="display: none;">
+        <h2><i class="fas fa-user-plus"></i> إنشاء حساب جديد</h2>
+        <div class="auth-form">
+            <div class="form-group">
+                <label for="regName">الاسم الكامل:</label>
+                <input type="text" id="regName" placeholder="أدخل اسمك الكامل">
+            </div>
+            <div class="form-group">
+                <label for="regUsername">اسم المستخدم:</label>
+                <input type="text" id="regUsername" placeholder="اختر اسم مستخدم">
+            </div>
+            <div class="form-group">
+                <label for="regEmail">البريد الإلكتروني:</label>
+                <input type="email" id="regEmail" placeholder="أدخل بريدك الإلكتروني">
+            </div>
+            <div class="form-group">
+                <label for="regPassword">كلمة المرور:</label>
+                <input type="password" id="regPassword" placeholder="اختر كلمة مرور قوية">
+            </div>
+            <div class="form-group">
+                <label for="regConfirmPassword">تأكيد كلمة المرور:</label>
+                <input type="password" id="regConfirmPassword" placeholder="أعد إدخال كلمة المرور">
+            </div>
+            <button class="auth-btn" id="registerBtn">إنشاء حساب</button>
+        </div>
+        <div class="error-message" id="registerError"></div>
+        <div class="auth-link" id="showLogin">لديك حساب بالفعل؟ سجل الدخول</div>
+    </div>
+    
+    <!-- الجدول الرئيسي -->
+    <div class="container" id="mainContainer">
+        <header>
+            <div class="user-info">
+                <span id="userWelcome">مرحباً، </span>
+                <button id="editScheduleBtn">3</button>
+                <button id="logoutBtn">2</button>
+            </div>
+            <h1>
+                <i class="fas fa-calendar-alt"></i>
+                جدول المحاضرات الأسبوعي
+            </h1>
+            <div class="controls">
+                <button id="fullViewBtn">5</button>
+                <button id="printBtn">2</button>
+                <button id="exportPdfBtn">0</button>
+                <button id="notifyBtn">2</button>
+            </div>
+        </header>
+        
+        <div class="days-navigation">
+            <button class="day-btn active" data-day="all">عرض الكل</button>
+            <button class="day-btn" data-day="monday">الإثنين</button>
+            <button class="day-btn" data-day="tuesday">الثلاثاء</button>
+            <button class="day-btn" data-day="wednesday">الأربعاء</button>
+            <button class="day-btn" data-day="thursday">الخميس</button>
+            <button class="day-btn" data-day="friday">الجمعة</button>
+        </div>
+        
+        <div class="schedule-container">
+            <table id="scheduleTable">
+                <thead>
+                    <tr>
+                        <th>الوقت</th>
+                        <th class="monday">الإثنين</th>
+                        <th class="tuesday">الثلاثاء</th>
+                        <th class="wednesday">الأربعاء</th>
+                        <th class="thursday">الخميس</th>
+                        <th class="friday">الجمعة</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- سيتم ملء الجدول ديناميكياً -->
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- قسم اليوم المحدد -->
+        <div class="current-day" id="currentDay">
+            <div class="current-day-title">
+                <i class="fas fa-calendar-day"></i>
+                <span id="currentDayTitle">مواد اليوم</span>
+            </div>
+            <div class="current-day-courses" id="currentDayCourses">
+                <!-- سيتم ملء المحتوى بواسطة JavaScript -->
+            </div>
+        </div>
+        
+        <div class="footer">
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color legend-monday"></div>
+                    <span>الإثنين</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color legend-tuesday"></div>
+                    <span>الثلاثاء</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color legend-wednesday"></div>
+                    <span>الأربعاء</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color legend-thursday"></div>
+                    <span>الخميس</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color legend-friday"></div>
+                    <span>الجمعة</span>
+                </div>
+            </div>
+            <div>الفصل الدراسي الأول 2025</div>
+        </div>
+    </div>
+
+    <!-- نافذة تفاصيل المادة -->
+    <div class="modal" id="courseModal">
+        <div class="modal-content">
+            <span class="close-modal" id="closeModal">&times;</span>
+            <div class="modal-header">
+                <h2 id="modalCourseName">تفاصيل المادة</h2>
+            </div>
+            <div class="course-details" id="courseDetails">
+                <!-- سيتم ملء المحتوى بواسطة JavaScript -->
+            </div>
+            <div class="form-actions">
+                <button class="btn btn-danger" id="deleteCourseBtn">حذف المادة</button>
+                <button class="btn btn-primary" id="editCourseBtn">تعديل المادة</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة إضافة/تعديل المادة -->
+    <div class="modal" id="editCourseModal">
+        <div class="modal-content">
+            <span class="close-modal" id="closeEditModal">&times;</span>
+            <div class="modal-header">
+                <h2 id="editModalTitle">إضافة مادة جديدة</h2>
+            </div>
+            <div class="course-form">
+                <div class="form-group">
+                    <label for="courseName">اسم المادة:</label>
+                    <input type="text" id="courseName" placeholder="أدخل اسم المادة">
+                </div>
+                <div class="form-group">
+                    <label for="courseType">نوع الحصة:</label>
+                    <select id="courseType">
+                        <option value="محاضرة">محاضرة</option>
+                        <option value="قسم عملي">قسم عملي</option>
+                        <option value="معمل">معمل</option>
+                        <option value="تمرين">تمرين</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="courseRoom">القاعة:</label>
+                    <input type="text" id="courseRoom" placeholder="أدخل رقم القاعة">
+                </div>
+                <div class="form-group">
+                    <label for="courseDay">اليوم:</label>
+                    <select id="courseDay">
+                        <option value="monday">الإثنين</option>
+                        <option value="tuesday">الثلاثاء</option>
+                        <option value="wednesday">الأربعاء</option>
+                        <option value="thursday">الخميس</option>
+                        <option value="friday">الجمعة</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="courseTime">الوقت:</label>
+                    <select id="courseTime">
+                        <option value="0">08:00 - 10:00</option>
+                        <option value="1">10:00 - 12:00</option>
+                        <option value="2">12:00 - 14:00</option>
+                        <option value="3">14:00 - 16:00</option>
+                        <option value="4">16:00 - 18:00</option>
+                    </select>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-secondary" id="cancelEditBtn">إلغاء</button>
+                    <button class="btn btn-primary" id="saveCourseBtn">حفظ</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- زر تبديل الوضع الليلي/النهاري -->
+    <div class="theme-toggle" id="themeToggle">
+        <i class="fas fa-moon"></i>
+    </div>
+
+    <script>
+        // بيانات المستخدمين (سيتم تخزينها في localStorage)
+        let users = JSON.parse(localStorage.getItem('schedule_users')) || [
+            { id: 1, name: "أحمد الغرباوى", username: "ahmed", email: "ahmed@example.com", password: "123456", schedule: null },
+            { id: 2, name: "محمد أيمن", username: "mohammed", email: "mohammed@example.com", password: "123456", schedule: null }
+        ];
+        
+        // بيانات المواد الافتراضية
+        const defaultCoursesData = {
+            monday: [
+                { id: 1, name: "Computer Graphics", time: "08:00 - 10:00", room: "NG04", type: "محاضرة" },
+                { id: 2, name: "Artificial Intelligence", time: "10:00 - 12:00", room: "NG03", type: "قسم عملي" },
+                { id: 3, name: "Artificial Intelligence", time: "12:00 - 14:00", room: "NG04", type: "محاضرة" },
+                { id: 4, name: "Computer Graphics", time: "14:00 - 16:00", room: "N137", type: "قسم عملي" }
+            ],
+            tuesday: [
+                { id: 5, name: "Parallel Processing", time: "08:00 - 10:00", room: "N334", type: "محاضرة" },
+                { id: 6, name: "Parallel Processing", time: "10:00 - 12:00", room: "N105", type: "قسم عملي" },
+                { id: 7, name: "Web Technology", time: "12:00 - 14:00", room: "N338", type: "قسم عملي" },
+                { id: 8, name: "Multimedia", time: "14:00 - 16:00", room: "N139", type: "قسم عملي" }
+            ],
+            wednesday: [
+                { id: 9, name: "Operating Systems 2", time: "08:00 - 10:00", room: "NG04", type: "محاضرة" },
+                { id: 10, name: "Multimedia", time: "10:00 - 12:00", room: "NG04", type: "محاضرة" },
+                { id: 11, name: "Web Technology", time: "12:00 - 14:00", room: "NG35", type: "محاضرة" },
+                { id: 12, name: "Operating Systems 2", time: "14:00 - 16:00", room: "N137", type: "قسم عملي" }
+            ],
+            thursday: [],
+            friday: []
+        };
+        
+        // أوقات الفترات الدراسية
+        const timeSlots = [
+            "08:00 - 10:00",
+            "10:00 - 12:00",
+            "12:00 - 14:00",
+            "14:00 - 16:00",
+            "16:00 - 18:00"
+        ];
+        
+        // المتغيرات العامة
+        let currentUser = null;
+        let isEditing = false;
+        let editingCourseId = null;
+        let prayerInterval;
+        
+        // عناصر DOM
+        const loginContainer = document.getElementById('loginContainer');
+        const registerContainer = document.getElementById('registerContainer');
+        const mainContainer = document.getElementById('mainContainer');
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const loginBtn = document.getElementById('loginBtn');
+        const loginError = document.getElementById('loginError');
+        const showRegister = document.getElementById('showRegister');
+        const showLogin = document.getElementById('showLogin');
+        const regName = document.getElementById('regName');
+        const regUsername = document.getElementById('regUsername');
+        const regEmail = document.getElementById('regEmail');
+        const regPassword = document.getElementById('regPassword');
+        const regConfirmPassword = document.getElementById('regConfirmPassword');
+        const registerBtn = document.getElementById('registerBtn');
+        const registerError = document.getElementById('registerError');
+        const userWelcome = document.getElementById('userWelcome');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const editScheduleBtn = document.getElementById('editScheduleBtn');
+        const dayButtons = document.querySelectorAll('.day-btn');
+        const currentDay = document.getElementById('currentDay');
+        const currentDayTitle = document.getElementById('currentDayTitle');
+        const currentDayCourses = document.getElementById('currentDayCourses');
+        const notifyBtn = document.getElementById('notifyBtn');
+        const fullViewBtn = document.getElementById('fullViewBtn');
+        const printBtn = document.getElementById('printBtn');
+        const exportPdfBtn = document.getElementById('exportPdfBtn');
+        const courseModal = document.getElementById('courseModal');
+        const closeModal = document.getElementById('closeModal');
+        const modalCourseName = document.getElementById('modalCourseName');
+        const courseDetails = document.getElementById('courseDetails');
+        const deleteCourseBtn = document.getElementById('deleteCourseBtn');
+        const editCourseBtn = document.getElementById('editCourseBtn');
+        const editCourseModal = document.getElementById('editCourseModal');
+        const closeEditModal = document.getElementById('closeEditModal');
+        const editModalTitle = document.getElementById('editModalTitle');
+        const courseName = document.getElementById('courseName');
+        const courseType = document.getElementById('courseType');
+        const courseRoom = document.getElementById('courseRoom');
+        const courseDay = document.getElementById('courseDay');
+        const courseTime = document.getElementById('courseTime');
+        const cancelEditBtn = document.getElementById('cancelEditBtn');
+        const saveCourseBtn = document.getElementById('saveCourseBtn');
+        const scheduleTable = document.getElementById('scheduleTable');
+        const themeToggle = document.getElementById('themeToggle');
+        
+        // تهيئة التطبيق
+        function initApp() {
+            // تحميل بيانات المستخدمين من localStorage
+            const storedUsers = localStorage.getItem('schedule_users');
+            if (storedUsers) {
+                users = JSON.parse(storedUsers);
+            } else {
+                localStorage.setItem('schedule_users', JSON.stringify(users));
+            }
+            
+            // التحقق من وجود مستخدم مسجل بالفعل
+            const loggedInUser = localStorage.getItem('current_user');
+            if (loggedInUser) {
+                currentUser = JSON.parse(loggedInUser);
+                userWelcome.textContent = `مرحباً، ${currentUser.name}`;
+                loginContainer.style.display = 'none';
+                mainContainer.style.display = 'block';
+                
+                // تحميل جدول المستخدم أو استخدام الافتراضي
+                if (!currentUser.schedule) {
+                    currentUser.schedule = JSON.parse(JSON.stringify(defaultCoursesData));
+                    updateUserData();
+                }
+                
+                renderSchedule();
+                startPrayerNotifications();
+            }
+            
+            // التحقق من الوضع الليلي
+            const isDarkMode = localStorage.getItem('darkMode') === 'true';
+            if (isDarkMode) {
+                document.body.setAttribute('data-theme', 'dark');
+                themeToggle.innerHTML = '<i class="fas fa-sun"></i>';
+            }
+        }
+        
+        // أحداث تسجيل الدخول
+        loginBtn.addEventListener('click', login);
+        usernameInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') login();
+        });
+        passwordInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') login();
+        });
+        
+        function login() {
+            const username = usernameInput.value.trim();
+            const password = passwordInput.value;
+            
+            const user = users.find(u => 
+                (u.username === username || u.email === username) && u.password === password
+            );
+            
+            if (user) {
+                // تسجيل الدخول ناجح
+                loginError.style.display = 'none';
+                currentUser = user;
+                localStorage.setItem('current_user', JSON.stringify(user));
+                userWelcome.textContent = `مرحباً، ${user.name}`;
+                loginContainer.style.display = 'none';
+                mainContainer.style.display = 'block';
+                
+                showNotification(`تم تسجيل الدخول بنجاح! مرحباً ${user.name}`, 'success');
+                
+                // تحميل جدول المستخدم أو استخدام الافتراضي
+                if (!user.schedule) {
+                    user.schedule = JSON.parse(JSON.stringify(defaultCoursesData));
+                    updateUserData();
+                }
+                
+                renderSchedule();
+                startPrayerNotifications();
+            } else {
+                // فشل تسجيل الدخول
+                loginError.style.display = 'block';
+                usernameInput.focus();
+            }
+        }
+        
+        // أحداث التسجيل
+        showRegister.addEventListener('click', function() {
+            loginContainer.style.display = 'none';
+            registerContainer.style.display = 'block';
+        });
+        
+        showLogin.addEventListener('click', function() {
+            registerContainer.style.display = 'none';
+            loginContainer.style.display = 'block';
+        });
+        
+        registerBtn.addEventListener('click', register);
+        
+        function register() {
+            const name = regName.value.trim();
+            const username = regUsername.value.trim();
+            const email = regEmail.value.trim();
+            const password = regPassword.value;
+            const confirmPassword = regConfirmPassword.value;
+            
+            // التحقق من صحة البيانات
+            if (!name || !username || !email || !password) {
+                registerError.textContent = 'جميع الحقول مطلوبة';
+                registerError.style.display = 'block';
+                return;
+            }
+            
+            if (password !== confirmPassword) {
+                registerError.textContent = 'كلمة المرور غير متطابقة';
+                registerError.style.display = 'block';
+                return;
+            }
+            
+            if (users.some(u => u.username === username)) {
+                registerError.textContent = 'اسم المستخدم موجود مسبقاً';
+                registerError.style.display = 'block';
+                return;
+            }
+            
+            if (users.some(u => u.email === email)) {
+                registerError.textContent = 'البريد الإلكتروني موجود مسبقاً';
+                registerError.style.display = 'block';
+                return;
+            }
+            
+            // إنشاء المستخدم الجديد
+            const newUser = {
+                id: users.length + 1,
+                name,
+                username,
+                email,
+                password,
+                schedule: JSON.parse(JSON.stringify(defaultCoursesData))
+            };
+            
+            users.push(newUser);
+            localStorage.setItem('schedule_users', JSON.stringify(users));
+            
+            showNotification('تم إنشاء الحساب بنجاح! يمكنك تسجيل الدخول الآن', 'success');
+            
+            // العودة إلى تسجيل الدخول
+            registerContainer.style.display = 'none';
+            loginContainer.style.display = 'block';
+            registerError.style.display = 'none';
+        }
+        
+        // تسجيل الخروج
+        logoutBtn.addEventListener('click', function() {
+            localStorage.removeItem('current_user');
+            currentUser = null;
+            mainContainer.style.display = 'none';
+            loginContainer.style.display = 'block';
+            usernameInput.value = '';
+            passwordInput.value = '';
+            usernameInput.focus();
+            
+            // إيقاف إشعارات الصلاة على النبي
+            clearInterval(prayerInterval);
+        });
+        
+        // عرض مواد اليوم المحدد
+        dayButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                const day = this.getAttribute('data-day');
+                
+                // تحديث الزر النشط
+                dayButtons.forEach(btn => btn.classList.remove('active'));
+                this.classList.add('active');
+                
+                if (day === 'all') {
+                    // إخفاء قسم اليوم المحدد
+                    currentDay.classList.remove('active');
+                    renderSchedule();
+                } else {
+                    // عرض قسم اليوم المحدد
+                    currentDay.classList.add('active');
+                    
+                    // تحديث العنوان والمحتوى
+                    let dayName = '';
+                    if (day === 'monday') dayName = 'الإثنين';
+                    else if (day === 'tuesday') dayName = 'الثلاثاء';
+                    else if (day === 'wednesday') dayName = 'الأربعاء';
+                    else if (day === 'thursday') dayName = 'الخميس';
+                    else if (day === 'friday') dayName = 'الجمعة';
+                    
+                    currentDayTitle.textContent = `مواد يوم ${dayName}`;
+                    
+                    // ملء المحتوى
+                    currentDayCourses.innerHTML = '';
+                    currentUser.schedule[day].forEach(course => {
+                        const courseCard = document.createElement('div');
+                        courseCard.className = 'course-card';
+                        courseCard.innerHTML = `
+                            <h3>${course.name}</h3>
+                            <div class="course-schedule">
+                                <span>${course.time}</span>
+                                <span>${course.room}</span>
+                                <span>${course.type}</span>
+                            </div>
+                        `;
+                        currentDayCourses.appendChild(courseCard);
+                    });
+                    
+                    // عرض الجدول ليوم واحد فقط
+                    renderSchedule(day);
+                }
+            });
+        });
+        
+        // عرض الجدول
+        function renderSchedule(day = null) {
+            const tbody = scheduleTable.querySelector('tbody');
+            tbody.innerHTML = '';
+            
+            for (let i = 0; i < timeSlots.length; i++) {
+                const row = document.createElement('tr');
+                
+                // خلية الوقت
+                const timeCell = document.createElement('td');
+                timeCell.className = 'time-cell';
+                timeCell.textContent = timeSlots[i];
+                row.appendChild(timeCell);
+                
+                // خلايا الأيام
+                const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+                days.forEach(dayName => {
+                    if (day && day !== 'all' && day !== dayName) {
+                        // إذا كان اليوم محددا ولا يتطابق مع هذا اليوم، نترك الخلية فارغة
+                        const emptyCell = document.createElement('td');
+                        emptyCell.className = 'empty-cell';
+                        row.appendChild(emptyCell);
+                        return;
+                    }
+                    
+                    const cell = document.createElement('td');
+                    const course = currentUser.schedule[dayName].find(c => c.time === timeSlots[i]);
+                    
+                    if (course) {
+                        const event = document.createElement('div');
+                        event.className = `event ${dayName}-event`;
+                        event.setAttribute('data-id', course.id);
+                        event.setAttribute('data-subject', course.name);
+                        event.setAttribute('data-type', course.type);
+                        event.setAttribute('data-room', course.room);
+                        event.setAttribute('data-time', course.time);
+                        event.setAttribute('data-day', dayName);
+                        
+                        const icon = course.type === 'محاضرة' ? 'chalkboard-teacher' : 
+                                    course.type === 'قسم عملي' ? 'users' : 
+                                    course.type === 'معمل' ? 'flask' : 'pen';
+                        
+                        event.innerHTML = `
+                            <div class="event-type"><i class="fas fa-${icon}"></i> ${course.type}</div>
+                            <div class="event-name">${course.name}</div>
+                            <div class="event-room">${course.room}</div>
+                        `;
+                        
+                        event.addEventListener('click', function() {
+                            showCourseDetails(course);
+                        });
+                        
+                        cell.appendChild(event);
+                    } else {
+                        // إذا لم توجد مادة، نضيف خلية فارغة قابلة للنقر للإضافة
+                        const emptyCell = document.createElement('div');
+                        emptyCell.className = 'empty-cell';
+                        emptyCell.innerHTML = '<i class="fas fa-plus"></i>';
+                        emptyCell.addEventListener('click', function() {
+                            openAddCourseModal(dayName, i);
+                        });
+                        cell.appendChild(emptyCell);
+                    }
+                    
+                    row.appendChild(cell);
+                });
+                
+                tbody.appendChild(row);
+            }
+        }
+        
+        // عرض تفاصيل المادة
+        function showCourseDetails(course) {
+            modalCourseName.textContent = course.name;
+            courseDetails.innerHTML = `
+                <div class="detail-item">
+                    <span class="detail-label">نوع الحصة:</span>
+                    <span>${course.type}</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">الوقت:</span>
+                    <span>${course.time}</span>
+                </div>
+                <div class="detail-item">
+                    <span class="detail-label">القاعة:</span>
+                    <span>${course.room}</span>
+                </div>
+            `;
+            
+            // إضافة أزرار الحذف والتعديل
+            deleteCourseBtn.onclick = function() {
+                deleteCourse(course.id);
+                courseModal.style.display = 'none';
+            };
+            
+            editCourseBtn.onclick = function() {
+                courseModal.style.display = 'none';
+                openEditCourseModal(course);
+            };
+            
+            courseModal.style.display = 'flex';
+        }
+        
+        // فتح نافذة إضافة مادة
+        function openAddCourseModal(day, timeIndex) {
+            isEditing = false;
+            editModalTitle.textContent = 'إضافة مادة جديدة';
+            courseName.value = '';
+            courseType.value = 'محاضرة';
+            courseRoom.value = '';
+            courseDay.value = day;
+            courseTime.value = timeIndex;
+            
+            editCourseModal.style.display = 'flex';
+        }
+        
+        // فتح نافذة تعديل مادة
+        function openEditCourseModal(course) {
+            isEditing = true;
+            editingCourseId = course.id;
+            editModalTitle.textContent = 'تعديل المادة';
+            courseName.value = course.name;
+            courseType.value = course.type;
+            courseRoom.value = course.room;
+            
+            // البحث عن اليوم والوقت للمادة
+            const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+            let courseDayValue = '';
+            let courseTimeValue = '';
+            
+            for (const day of days) {
+                const index = currentUser.schedule[day].findIndex(c => c.id === course.id);
+                if (index !== -1) {
+                    courseDayValue = day;
+                    courseTimeValue = timeSlots.indexOf(currentUser.schedule[day][index].time);
+                    break;
+                }
+            }
+            
+            courseDay.value = courseDayValue;
+            courseTime.value = courseTimeValue;
+            
+            editCourseModal.style.display = 'flex';
+        }
+        
+        // حفظ المادة (إضافة أو تعديل)
+        saveCourseBtn.addEventListener('click', function() {
+            const name = courseName.value.trim();
+            const type = courseType.value;
+            const room = courseRoom.value.trim();
+            const day = courseDay.value;
+            const timeIndex = parseInt(courseTime.value);
+            const time = timeSlots[timeIndex];
+            
+            if (!name || !room) {
+                showNotification('يرجى ملء جميع الحقول', 'error');
+                return;
+            }
+            
+            if (isEditing) {
+                // تعديل المادة الحالية
+                const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+                
+                // البحث عن المادة في جميع الأيام
+                for (const dayName of days) {
+                    const index = currentUser.schedule[dayName].findIndex(c => c.id === editingCourseId);
+                    if (index !== -1) {
+                        // إذا تم تغيير اليوم أو الوقت، نحذف من المكان القديم
+                        if (dayName !== day || currentUser.schedule[dayName][index].time !== time) {
+                            currentUser.schedule[dayName].splice(index, 1);
+                            
+                            // إضافة المادة في المكان الجديد
+                            currentUser.schedule[day].push({
+                                id: editingCourseId,
+                                name,
+                                type,
+                                room,
+                                time
+                            });
+                        } else {
+                            // إذا لم يتغير اليوم والوقت، نحدث البيانات فقط
+                            currentUser.schedule[dayName][index] = {
+                                id: editingCourseId,
+                                name,
+                                type,
+                                room,
+                                time
+                            };
+                        }
+                        break;
+                    }
+                }
+                
+                showNotification('تم تعديل المادة بنجاح', 'success');
+            } else {
+                // إضافة مادة جديدة
+                const newId = Date.now(); // استخدام الطابع الزمني كمعرف فريد
+                
+                currentUser.schedule[day].push({
+                    id: newId,
+                    name,
+                    type,
+                    room,
+                    time
+                });
+                
+                showNotification('تم إضافة المادة بنجاح', 'success');
+            }
+            
+            // حفظ التغييرات وتحديث الواجهة
+            updateUserData();
+            renderSchedule();
+            editCourseModal.style.display = 'none';
+        });
+        
+        // حذف المادة
+        function deleteCourse(courseId) {
+            const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+            
+            for (const day of days) {
+                const index = currentUser.schedule[day].findIndex(c => c.id === courseId);
+                if (index !== -1) {
+                    currentUser.schedule[day].splice(index, 1);
+                    break;
+                }
+            }
+            
+            updateUserData();
+            renderSchedule();
+            showNotification('تم حذف المادة بنجاح', 'success');
+        }
+        
+        // تحديث بيانات المستخدم في localStorage
+        function updateUserData() {
+            // تحديث بيانات المستخدم في مصفوفة المستخدمين
+            const userIndex = users.findIndex(u => u.id === currentUser.id);
+            if (userIndex !== -1) {
+                users[userIndex] = currentUser;
+                localStorage.setItem('schedule_users', JSON.stringify(users));
+                localStorage.setItem('current_user', JSON.stringify(currentUser));
+            }
+        }
+        
+        // إغلاق النوافذ المنبثقة
+        closeModal.addEventListener('click', function() {
+            courseModal.style.display = 'none';
+        });
+        
+        closeEditModal.addEventListener('click', function() {
+            editCourseModal.style.display = 'none';
+        });
+        
+        cancelEditBtn.addEventListener('click', function() {
+            editCourseModal.style.display = 'none';
+        });
+        
+        // إغلاق النوافذ عند النقر خارجها
+        window.addEventListener('click', function(event) {
+            if (event.target === courseModal) {
+                courseModal.style.display = 'none';
+            }
+            if (event.target === editCourseModal) {
+                editCourseModal.style.display = 'none';
+            }
+        });
+        
+        // بدء التنبيهات
+        notifyBtn.addEventListener('click', startNotifications);
+        
+        function startNotifications() {
+            // طلب الإذن للإشعارات
+            if ('Notification' in window) {
+                Notification.requestPermission().then(function(permission) {
+                    if (permission === 'granted') {
+                        showNotification('تم تفعيل التنبيهات بنجاح', 'success');
+                        checkCurrentClass();
+                    } else {
+                        showNotification('لم يتم منح الإذن لعرض الإشعارات', 'error');
+                    }
+                });
+            } else {
+                showNotification('المتصفح لا يدعم نظام الإشعارات', 'error');
+            }
+            
+            // تفعيل زر التنبيهات
+            notifyBtn.textContent = 'تم تفعيل التنبيهات';
+            notifyBtn.disabled = true;
+        }
+        
+        // التحقق من المحاضرة الحالية
+        function checkCurrentClass() {
+            if (!('Notification' in window)) return;
+            
+            const now = new Date();
+            const currentTime = now.getHours() * 60 + now.getMinutes(); // الوقت بالدقائق
+            
+            // تعريف أوقات المحاضرات بالدقائق
+            const classTimes = [
+                { start: 8*60, end: 10*60 },   // 8:00 - 10:00
+                { start: 10*60, end: 12*60 },  // 10:00 - 12:00
+                { start: 12*60, end: 14*60 },  // 12:00 - 14:00
+                { start: 14*60, end: 16*60 },  // 14:00 - 16:00
+                { start: 16*60, end: 18*60 }   // 16:00 - 18:00
+            ];
+            
+            // تحديد اليوم الحالي
+            const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+            const today = days[now.getDay()];
+            
+            // إذا كان اليوم من أيام الدراسة
+            if (['monday', 'tuesday', 'wednesday', 'thursday', 'friday'].includes(today)) {
+                // البحث عن المحاضرة الحالية
+                let currentClass = null;
+                for (let i = 0; i < classTimes.length; i++) {
+                    if (currentTime >= classTimes[i].start && currentTime <= classTimes[i].end) {
+                        currentClass = currentUser.schedule[today][i];
+                        break;
+                    }
+                }
+                
+                // إذا كانت هناك محاضرة حالية
+                if (currentClass) {
+                    const notification = new Notification('المحاضرة الحالية', {
+                        body: `${currentClass.name} - حتى ${currentClass.time.split(' - ')[1]}`,
+                        icon: 'https://example.com/icon.png' // يمكنك إضافة أيقونة هنا
+                    });
+                    
+                    // تمييز المحاضرة الحالية في الجدول
+                    const events = document.querySelectorAll('.event');
+                    events.forEach(event => {
+                        if (event.getAttribute('data-subject') === currentClass.name) {
+                            event.classList.add('current');
+                        }
+                    });
+                } else {
+                    // البحث عن المحاضرة التالية
+                    let nextClass = null;
+                    for (let i = 0; i < classTimes.length; i++) {
+                        if (currentTime < classTimes[i].start) {
+                            nextClass = currentUser.schedule[today][i];
+                            break;
+                        }
+                    }
+                    
+                    if (nextClass) {
+                        const timeLeft = nextClass.start - currentTime;
+                        const hoursLeft = Math.floor(timeLeft / 60);
+                        const minutesLeft = timeLeft % 60;
+                        
+                        const notification = new Notification('المحاضرة القادمة', {
+                            body: `${nextClass.name} - بعد ${hoursLeft} ساعة و ${minutesLeft} دقيقة`,
+                            icon: 'https://example.com/icon.png' // يمكنك إضافة أيقونة هنا
+                        });
+                    }
+                }
+            }
+        }
+        
+        // تفعيل وضع ملء الشاشة
+        fullViewBtn.addEventListener('click', function() {
+            if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen();
+            } else if (document.documentElement.webkitRequestFullscreen) {
+                document.documentElement.webkitRequestFullscreen();
+            } else if (document.documentElement.msRequestFullscreen) {
+                document.documentElement.msRequestFullscreen();
+            }
+        });
+        
+        // طباعة الجدول
+        printBtn.addEventListener('click', function() {
+            window.print();
+        });
+        
+        // تصدير الجدول إلى PDF
+        exportPdfBtn.addEventListener('click', function() {
+            // استخدام html2canvas و jsPDF لإنشاء PDF
+            html2canvas(scheduleTable).then(canvas => {
+                const imgData = canvas.toDataURL('image/png');
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('l', 'mm', 'a4');
+                const imgWidth = 280;
+                const imgHeight = canvas.height * imgWidth / canvas.width;
+                
+                pdf.addImage(imgData, 'PNG', 10, 10, imgWidth, imgHeight);
+                pdf.save('جدول المحاضرات.pdf');
+                
+                showNotification('تم تصدير الجدول إلى PDF بنجاح', 'success');
+            });
+        });
+        
+        // وظيفة عرض الإشعارات
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.innerHTML = `
+                <i class="fas fa-${type === 'success' ? 'check-circle' : 
+                                  type === 'error' ? 'exclamation-circle' : 
+                                  type === 'warning' ? 'exclamation-triangle' : 
+                                  type === 'prayer' ? 'heart' : 'info-circle'}"></i>
+                ${message}
+            `;
+            
+            document.body.appendChild(notification);
+            
+            // إزالة الإشعار بعد 3 ثوان
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+        
+        // إشعارات الصلاة على النبي كل 30 ثانية
+        function startPrayerNotifications() {
+            // إشعار الصلاة على النبي عند البدء
+            showNotification('اللهم صل على سيدنا محمد وعلى آل سيدنا محمد', 'prayer');
+            
+            // تفعيل الإشعار كل 30 ثانية
+            prayerInterval = setInterval(() => {
+                showNotification('اللهم صل على سيدنا محمد وعلى آل سيدنا محمد', 'prayer');
+            }, 30000); // 30 ثانية
+        }
+        
+        // تبديل الوضع الليلي/النهاري
+        themeToggle.addEventListener('click', function() {
+            const isDarkMode = document.body.getAttribute('data-theme') === 'dark';
+            
+            if (isDarkMode) {
+                document.body.removeAttribute('data-theme');
+                localStorage.setItem('darkMode', 'false');
+                themeToggle.innerHTML = '<i class="fas fa-moon"></i>';
+            } else {
+                document.body.setAttribute('data-theme', 'dark');
+                localStorage.setItem('darkMode', 'true');
+                themeToggle.innerHTML = '<i class="fas fa-sun"></i>';
+            }
+        });
+        
+        // تهيئة التطبيق عند تحميل الصفحة
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
